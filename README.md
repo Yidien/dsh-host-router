@@ -2,26 +2,28 @@
 
 dsh 外挂式网络路由插件:按 **hostname** 给 dsh 的请求分流——勾选的域名走本地代理(Clash 等),其余直连。内置嗅探,自动记录 dsh 访问过的 hostname,设置页勾选即生效。
 
+[设计决策与回归清单](https://github.com/Yidien/dsh-host-router/blob/main/DESIGN.md) · 路由范围、故障行为和热重载。
+
 ## 跟 dsh-llm-proxy 的区别
 
 | | dsh-llm-proxy | dsh-host-router |
 |---|---|---|
 | 路由维度 | 按模型(解出 baseURL host) | 按 hostname 通用 |
-| 覆盖范围 | 仅 LLM 请求 | LLM + 市场目录 + 截图源 + 任意 dsh 网络请求 |
-| 配置 | dsh Config(live) | 独立 config.json(重启生效) |
+| 覆盖范围 | 仅 LLM 请求 | 宿主进程中经过当前全局 fetch 的请求 |
+| 配置 | dsh Config(live) | 独立 config.json，设置页保存时热重载 |
 | 扫描清单 | 无 | 嗅探 + 主动扫(读 settings.yaml provider) |
 
 ## 安装
 
 ```sh
-dsh plugin --profile web add D:/ai/dsh/dsh-host-router
+dsh plugin --profile web add dsh-host-router
 ```
 重启 `dsh web`(托盘退出 → 启动)。
 
 ## 使用
 
 1. 设置页 → 「网络路由」(settings.section 独立页)。
-2. 点「扫描配置」:读 dsh 已装 provider(`~/.dsh/settings.yaml` 的 baseURL)+ 常见境外兜底,批量直连探测,标出"直连不通→建议代理"。
+2. 点「扫描配置」：从 provider 和内置候选中收集域名，通过当前全局 fetch 发起 HEAD 探测。已配置代理的域名可能经过代理，结果不能单独证明直连是否可用。
 3. 勾选要走代理的域名 → 「保存勾选」写回 `~/.dsh/host-router/config.json`。
 4. 「保存勾选」即**即时生效**(live reload,免重启;只有装/卸插件才需要重启 dsh)。
 5. 「刷新」看嗅探实时清单(dsh 用一会儿后,实际访问过的 host 带 状态/耗时/次数)。
@@ -47,7 +49,7 @@ dsh plugin --profile web add D:/ai/dsh/dsh-host-router
 node scripts/build.mjs
 ```
 
-跨平台(Windows/macOS/Linux)。工具链定位:优先本机 `node_modules`(标准 `npm install` 流程);本开发机故意不装 devDeps,自动回退复用 `D:/ai/dsh/dsh/dsh-capture/node_modules` 借来的 tsc/tsdown(host tsc + client tsdown factory bundle)。可用 `DSH_CAPTURE_NODE_MODULES` 指定工具链目录。`npm publish` 前会自动执行本脚本(prepublishOnly)。
+优先使用本项目 `node_modules` 中的 tsc 和 tsdown，也可用 `DSH_CAPTURE_NODE_MODULES` 指定工具链目录。`npm publish` 前会自动执行本脚本（prepublishOnly）。
 
 ## 机制
 
